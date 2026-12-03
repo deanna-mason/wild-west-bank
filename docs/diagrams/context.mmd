@@ -1,0 +1,41 @@
+%%{init: {'flowchart': {'nodeSpacing': 8, 'rankSpacing': 18}} }%%
+flowchart TD
+    Head((("&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;")))
+    Customer["`**Customer**
+    *[Fictional Person]*
+
+    Wants to buy something with a card swipe.`"]
+
+    Merchant["`**Merchant**
+    *[Simulated store]*
+
+    Has the items the customer wants and connects to the credit card clearing house.`"]
+
+    CCH["`**Credit Card Clearing House**
+    *[Built by other students]*
+
+    Middleman between merchant and bank. Approves or denies the purchase.`"]
+
+    Bank["`**Wild West Bank**
+    *[AWS Lambda]*
+
+    Receives and responds to clearinghouse requests. Manages account balances and transactions.`"]
+
+    DB[("`**Database**
+    *[DynamoDB]*
+
+    Holds customer account information and transaction history.`")]
+
+    Head ~~~ Customer
+    Customer --> Merchant
+    Merchant --> CCH
+    CCH --> Bank
+    Bank --> DB
+
+    classDef inscope fill:#113d6d,stroke:#0a2748,color:#fff
+    classDef external fill:#a89bbd,stroke:#5a4d75,color:#fff
+    classDef store fill:#33a1c2,stroke:#1e6b85,color:#fff
+
+    class Head,Customer,Bank inscope
+    class Merchant,CCH external
+    class DB store

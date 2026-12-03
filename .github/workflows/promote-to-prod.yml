@@ -1,0 +1,57 @@
+name: Promote Staging to Prod
+
+# Manual-only. This workflow does NOT rebuild or re-upload code.
+# It reads the version currently attached to the 'staging' alias and
+# points the 'prod' alias at that exact same version, guaranteeing prod
+# runs the identical artifact that was tested in staging.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  promote:
+    name: Promote staging version to prod
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-west-2' }}
+      FUNCTION_NAME: ${{ vars.LAMBDA_FUNCTION_NAME || 'processCardTransaction' }}
+      STAGING_ALIAS: staging
+      PROD_ALIAS: prod
+    steps:
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Read version currently on staging alias
+        id: staging
+        run: |
+          VERSION=$(aws lambda get-alias \
+            --function-name "$FUNCTION_NAME" \
+            --name "$STAGING_ALIAS" \
+            --region "$AWS_REGION" \
+            --query FunctionVersion \
+            --output text)
+          if [ -z "$VERSION" ] || [ "$VERSION" = "None" ]; then
+            echo "Could not read a version from the '$STAGING_ALIAS' alias. Aborting." >&2
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Staging alias currently points at version: $VERSION"
+
+      - name: Point prod alias at that version
+        run: |
+          aws lambda update-alias \
+            --function-name "$FUNCTION_NAME" \
+            --name "$PROD_ALIAS" \
+            --function-version "${{ steps.staging.outputs.version }}" \
+            --region "$AWS_REGION"
+
+      - name: Promotion summary
+        run: |
+          echo "Promoted version ${{ steps.staging.outputs.version }} from '$STAGING_ALIAS' to '$PROD_ALIAS' on function '$FUNCTION_NAME' in $AWS_REGION"

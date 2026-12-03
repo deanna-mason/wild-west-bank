@@ -1,0 +1,18 @@
+flowchart LR
+    CCH["API Call from<br/>Credit Card Clearing House"]
+    Audit["External Audit URL"]
+
+    subgraph AWS [" AWS "]
+        direction LR
+        Lambda["Web Server<br/>(AWS Lambda)"]
+        DB[("Database<br/>(DynamoDB)")]
+        Lambda -- AWS SDK --> DB
+    end
+
+    CCH -- HTTPS --> Lambda
+    Lambda -- HTTPS --> Audit
+
+    classDef plain fill:#fff,stroke:#333,color:#000
+    classDef boundary fill:#fafafa,stroke:#888,color:#444,stroke-dasharray:5 5
+    class CCH,Audit,Lambda,DB plain
+    class AWS boundary

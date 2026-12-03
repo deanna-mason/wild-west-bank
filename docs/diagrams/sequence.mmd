@@ -1,0 +1,13 @@
+%%{init: {'sequence': {'mirrorActors': false, 'bottomMarginAdj': 60}} }%%
+sequenceDiagram
+    participant CCH as Credit Card Clearing House API Call
+    participant L as Web Server<br/>(AWS Lambda)
+    participant DB as Database<br/>(DynamoDB)
+
+    CCH->>+L: process_transaction(body)
+    L->>+DB: getAccount(account_holder_name, account_number)
+    DB-->>-L: account record
+    L->>+DB: updateBalance(account_number, amount)
+    DB-->>-L: updated attributes
+    L->>DB: logTransaction(record)
+    L-->>-CCH: { message }

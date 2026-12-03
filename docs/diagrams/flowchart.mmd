@@ -1,0 +1,40 @@
+flowchart TD
+    Start(["Start"])
+    Init["Credit Card Clearing House<br/>initiates request to API"]
+    BodyOK{"Body parses and<br/>required fields present?"}
+    AuthCCH{"cch_name and<br/>cch_token valid?"}
+    AcctOK{"Account exists and<br/>card_type / transaction_type valid?"}
+    LoadBalance["Retrieve account.<br/>Determine available balance or credit."]
+    Apply{"Sufficient funds<br/>or credit?"}
+    UpdateAcct["Update account<br/>balance or credit."]
+    LogApproved["Log the transaction."]
+    LogDeclinedFunds["Log the transaction."]
+    LogDeclinedInfo["Log the transaction."]
+    LogError["Log the transaction."]
+    ReturnApproved["Return Approved<br/>to clearing house."]
+    ReturnDeclinedFunds["Return Declined - Insufficient Funds<br/>to clearing house."]
+    ReturnDeclinedInfo["Return Declined - Invalid Bank<br/>or Card Information to clearing house."]
+    ReturnError["Return Error - Clearinghouse<br/>not authorized."]
+    End(["End"])
+
+    %% Declare the LEFT-column edges first so dagre keeps the bad-info
+    %% branch on the leftmost x-track.
+    BodyOK -- No --> LogDeclinedInfo
+    AcctOK -- No --> LogDeclinedInfo
+    LogDeclinedInfo --> ReturnDeclinedInfo --> End
+
+    Start --> Init
+    Init --> BodyOK
+    BodyOK -- Yes --> AuthCCH
+    AuthCCH -- Yes --> AcctOK
+    AcctOK -- Yes --> LoadBalance
+    LoadBalance --> Apply
+    Apply -- Yes --> UpdateAcct
+    UpdateAcct --> LogApproved
+    LogApproved --> ReturnApproved --> End
+
+    Apply -- No --> LogDeclinedFunds
+    LogDeclinedFunds --> ReturnDeclinedFunds --> End
+
+    AuthCCH -- No --> LogError
+    LogError --> ReturnError --> End

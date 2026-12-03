@@ -1,0 +1,83 @@
+name: Deploy to Staging
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  deploy:
+    name: Deploy Lambda to staging
+    # Only runs once AWS is wired up: set the repo variable DEPLOY_ENABLED=true
+    # and the secret AWS_ROLE_ARN (see README, "Deploying").
+    if: ${{ vars.DEPLOY_ENABLED == 'true' }}
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-west-2' }}
+      FUNCTION_NAME: ${{ vars.LAMBDA_FUNCTION_NAME || 'processCardTransaction' }}
+      ALIAS_NAME: staging
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Package Lambda function
+        run: zip function.zip index.mjs
+
+      - name: Update Lambda function code
+        run: |
+          aws lambda update-function-code \
+            --function-name "$FUNCTION_NAME" \
+            --zip-file fileb://function.zip \
+            --region "$AWS_REGION"
+
+      - name: Wait for code update to finish processing
+        run: |
+          aws lambda wait function-updated \
+            --function-name "$FUNCTION_NAME" \
+            --region "$AWS_REGION"
+
+      - name: Publish new immutable version
+        id: publish
+        run: |
+          VERSION=$(aws lambda publish-version \
+            --function-name "$FUNCTION_NAME" \
+            --region "$AWS_REGION" \
+            --query Version \
+            --output text)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Published version: $VERSION"
+
+      - name: Point staging alias at new version
+        run: |
+          aws lambda update-alias \
+            --function-name "$FUNCTION_NAME" \
+            --name "$ALIAS_NAME" \
+            --function-version "${{ steps.publish.outputs.version }}" \
+            --region "$AWS_REGION"
+
+      - name: Deploy summary
+        run: |
+          echo "Deployed version ${{ steps.publish.outputs.version }} to alias '$ALIAS_NAME' on function '$FUNCTION_NAME' in $AWS_REGION"

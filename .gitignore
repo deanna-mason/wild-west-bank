@@ -1,0 +1,11 @@
+.DS_Store
+node_modules/
+__pycache__/
+*.pyc
+build/
+transactions_export.csv
+function.zip
+.venv/
+venv/
+.env
+docs/diagrams/*.svg
