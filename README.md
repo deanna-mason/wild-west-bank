@@ -18,8 +18,8 @@ bank's API and waited for an approve or decline.
 
 This repo is my bank. I built it alone: the requirements, the database design, the Lambda, the deploy
 pipeline, the tests and the reporting scripts. Other people's systems called it, so it had to
-follow a contract and keep working while it was being used. In the last week and a half of the simulation
-it logged about 10,400 transaction requests under 19 clearinghouse names.
+follow a contract and keep working while it was being used. Over the last week and a half of the simulation
+it handled thousands of transaction requests from 19 clearinghouses, along with my own load tests.
 
 ## How it works
 
@@ -70,6 +70,13 @@ The full request contract I gave the clearinghouse teams is in [docs/api.md](doc
 the account's last four digits) collects the matching transactions and accounts and posts them as a JSON report
 to that URL. The post makes up to four attempts with 2 s, 4 s and 8 s waits between them, and a 10 s timeout
 on each attempt. If DynamoDB throttles the table scans, they retry too.
+
+**Known limitations.** The audit endpoint follows the class simulation's contract, which had no login for
+auditors, so this version has none either. A production version would need these changes:
+
+- Require authentication on `/audit`.
+- Only post to an allow-list of report destinations, never to any URL a caller supplies.
+- Leave full account details out of the report.
 
 ### Data
 
